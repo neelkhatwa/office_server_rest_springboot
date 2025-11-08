@@ -1,0 +1,159 @@
+Spring Data REST Endpoints (base-path: /api)
+===========================================
+
+Notes
+-----
+- Content types matter:
+  * JSON payloads:            Content-Type: application/json
+  * Linking/unlinking refs:   Content-Type: text/uri-list (each linked resource URL on its own line)
+- IDs are integers.
+- Reviews are ONLY accessible through their parent Course (Review repository is not exported).
+- InstructorDetail is ONLY managed via its parent Instructor (InstructorDetail repository is not exported).
+- Many-to-many between Students and Courses supports enroll/drop from EITHER side via subresources.
+- Orphan removal is enabled where noted; deleting association from the parent also deletes the child row.
+
+Global
+------
+GET   /api                 -> List top-level collections and search endpoints
+
+================
+INSTRUCTORS
+================
+Top-level
+---------
+GET    /api/instructors                   -> List instructors
+POST   /api/instructors                   -> Create instructor
+GET    /api/instructors/{instructorId}    -> Get one
+PUT    /api/instructors/{instructorId}    -> Full replace
+PATCH  /api/instructors/{instructorId}    -> Partial update
+DELETE /api/instructors/{instructorId}    -> Delete
+
+Instructor → Detail (one-to-one; via instructor only)
+-----------------------------------------------------
+GET    /api/instructors/{instructorId}/detail
+POST   /api/instructors/{instructorId}/detail        (application/json) create & attach new detail
+PUT    /api/instructors/{instructorId}/detail        (text/uri-list)    re-link to existing detail
+DELETE /api/instructors/{instructorId}/detail        (orphanRemoval)    unlink & delete detail
+
+Instructor → Courses
+--------------------
+GET    /api/instructors/{instructorId}/courses
+POST   /api/instructors/{instructorId}/courses       (text/uri-list) attach existing course(s)
+DELETE /api/instructors/{instructorId}/courses/{courseId}   detach course from instructor
+
+================
+COURSES
+================
+Top-level
+---------
+GET    /api/courses
+POST   /api/courses
+GET    /api/courses/{courseId}
+PUT    /api/courses/{courseId}
+PATCH  /api/courses/{courseId}
+DELETE /api/courses/{courseId}
+
+Search
+------
+GET    /api/courses/search/findByInstructorId?instructorId={id}
+
+Course → Instructor (many-to-one)
+---------------------------------
+GET    /api/courses/{courseId}/instructor
+PUT    /api/courses/{courseId}/instructor            (text/uri-list) set/replace instructor
+DELETE /api/courses/{courseId}/instructor            unlink instructor (FK set null)
+
+Course → Reviews (one-to-many; reviews only via course)
+-------------------------------------------------------
+GET    /api/courses/{courseId}/reviews               -> List reviews for course
+POST   /api/courses/{courseId}/reviews               (application/json) create review under course
+DELETE /api/courses/{courseId}/reviews/{reviewId}    (orphanRemoval) delete review row
+
+Course ↔ Students (many-to-many)
+--------------------------------
+GET    /api/courses/{courseId}/students
+POST   /api/courses/{courseId}/students              (text/uri-list) enroll existing students
+DELETE /api/courses/{courseId}/students/{studentId}  drop student from course
+
+================
+STUDENTS
+================
+Top-level
+---------
+GET    /api/students
+POST   /api/students
+GET    /api/students/{studentId}
+PUT    /api/students/{studentId}
+PATCH  /api/students/{studentId}
+DELETE /api/students/{studentId}
+
+Student → Courses
+-----------------
+GET    /api/students/{studentId}/courses
+POST   /api/students/{studentId}/courses             (text/uri-list) enroll into existing courses
+DELETE /api/students/{studentId}/courses/{courseId}  drop a course
+
+Search
+------
+GET    /api/students/search/findByCoursesId?courseId={courseId}
+
+================
+Examples (Postman)
+================
+
+1) Create Instructor
+POST /api/instructors
+Content-Type: application/json
+{
+  "firstName": "Ava",
+  "lastName": "Nguyen",
+  "email": "ava.nguyen@example.com"
+}
+
+2) Create InstructorDetail for an Instructor
+POST /api/instructors/3/detail
+Content-Type: application/json
+{
+  "youtubeChannel": "https://youtube.com/@ava-dev",
+  "hobby": "Hiking"
+}
+
+3) Create Course
+POST /api/courses
+Content-Type: application/json
+{
+  "title": "Spring Boot Fundamentals"
+}
+
+4) Assign existing Course(s) to Instructor
+POST /api/instructors/3/courses
+Content-Type: text/uri-list
+http://localhost:8080/api/courses/10
+http://localhost:8080/api/courses/11
+
+5) Create Review under Course
+POST /api/courses/10/reviews
+Content-Type: application/json
+{
+  "comment": "Great pacing and clear explanations."
+}
+
+6) Enroll Student into a Course (from Course side)
+POST /api/courses/10/students
+Content-Type: text/uri-list
+http://localhost:8080/api/students/5
+
+7) Enroll Student into Courses (from Student side)
+POST /api/students/5/courses
+Content-Type: text/uri-list
+http://localhost:8080/api/courses/10
+http://localhost:8080/api/courses/11
+
+8) Drop Student from a Course
+DELETE /api/courses/10/students/5
+
+9) Delete Review from Course (also deletes row)
+DELETE /api/courses/10/reviews/42
+
+10) Remove and delete InstructorDetail
+DELETE /api/instructors/3/detail
